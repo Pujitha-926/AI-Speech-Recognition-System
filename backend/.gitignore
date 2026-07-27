@@ -1,0 +1,39 @@
+# Virtual Environments
+venv/
+venv_whisper/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# OS files
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+temp/
+uploads/
+
+# Output files
+output/*.txt
+
+# Audio chunks
+audio_chunks/
+
+# Whisper model cache (optional)
+.cache/
+
+# Logs
+*.log
+
+.env
+
+
+*.db
+*.pyc
+venv/
+node_modules/

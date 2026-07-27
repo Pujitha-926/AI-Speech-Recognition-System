@@ -1,0 +1,13 @@
+.layout{
+    display:flex;
+    min-height:100vh;
+}
+
+.main{
+    margin-left:280px;
+    width:calc(100% - 280px);
+
+    background:#0B1120;
+
+    min-height:100vh;
+}

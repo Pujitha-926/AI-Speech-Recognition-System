@@ -1,0 +1,95 @@
+.dashboard{
+
+    padding:35px;
+}
+
+.hero-card{
+
+    background:linear-gradient(
+        135deg,
+        #1e293b,
+        #111827
+    );
+
+    border-radius:24px;
+
+    padding:45px;
+
+    box-shadow:0 20px 50px rgba(124,58,237,.18);
+}
+
+.hero-content{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+}
+
+.hero-badge{
+
+    display:inline-block;
+
+    padding:8px 16px;
+
+    border-radius:999px;
+
+    background:rgba(124,58,237,.18);
+
+    color:#c4b5fd;
+
+    margin-bottom:18px;
+
+    font-size:14px;
+}
+
+.hero-content h1{
+
+    font-size:42px;
+
+    max-width:650px;
+
+    margin-bottom:20px;
+}
+
+.hero-content p{
+
+    max-width:620px;
+
+    font-size:17px;
+
+    margin-bottom:30px;
+}
+
+.hero-buttons{
+
+    display:flex;
+
+    gap:18px;
+}
+
+.hero-illustration{
+
+    width:180px;
+
+    height:180px;
+
+    border-radius:50%;
+
+    background:linear-gradient(
+        135deg,
+        #7c3aed,
+        #a855f7
+    );
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    font-size:80px;
+
+    box-shadow:0 20px 60px rgba(124,58,237,.35);
+}
