@@ -146,24 +146,10 @@ brew install ffmpeg
 **Microphone not working:**  
 Allow microphone access for `localhost` in the browser and reload the application.
 
-## 📌 Project Status
-
-- ✅ React Dashboard
-- ✅ FastAPI Backend
-- ✅ Whisper AI Transcription
-- ✅ Audio Upload & Drag & Drop
-- ✅ Live Recording
-- ✅ Language Detection
-- ✅ Transcript Copy & Download
-- ✅ History Management
-- ✅ Analytics
-- ✅ Profile & Settings
-- ✅ Dark Mode
-- ✅ Error Handling
 
 ## 🔮 Future Improvements
 
-- User authentication
+
 - More language support
 - Timestamped transcripts
 - SRT/VTT export
