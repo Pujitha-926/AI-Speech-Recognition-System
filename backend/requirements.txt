@@ -59,3 +59,8 @@ fastapi
 fastapi-mail
 python-dotenv
 pydantic
+bcrypt
+python-jose[cryptography]
+email-validator
+gunicorn
+pydantic-settings

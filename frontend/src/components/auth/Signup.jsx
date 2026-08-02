@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, Mail, Lock, Eye, EyeOff, UserPlus } from 'lucide-react';
 import Logo from '../common/Logo';
+import { API_BASE_URL } from '../../services/api';
 
 export default function Signup({ onSwitchToLogin, onSignupSuccess }) {
   const [formData, setFormData] = useState({
@@ -19,7 +20,7 @@ export default function Signup({ onSwitchToLogin, onSignupSuccess }) {
 
     try {
       // Step 1: Register User
-      const signupResponse = await fetch('http://localhost:8000/signup', {
+      const signupResponse = await fetch(`${API_BASE_URL}/signup`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -38,7 +39,7 @@ export default function Signup({ onSwitchToLogin, onSignupSuccess }) {
       }
 
       // Step 2: Auto-login immediately after registration
-      const loginResponse = await fetch('http://localhost:8000/login', {
+      const loginResponse = await fetch(`${API_BASE_URL}/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, LogIn, KeyRound, ArrowLeft, CheckCircle2, X } from 'lucide-react';
 import Logo from '../common/Logo';
+import { API_BASE_URL } from '../../services/api';
 
 export default function Login({ onSwitchToSignup, onLoginSuccess }) {
   const [formData, setFormData] = useState({ email: '', password: '', rememberMe: false });
@@ -24,7 +25,7 @@ export default function Login({ onSwitchToSignup, onLoginSuccess }) {
       const cleanEmail = formData.email.trim().toLowerCase();
       const cleanPassword = formData.password;
 
-      const response = await fetch('http://localhost:8000/api/login', {
+      const response = await fetch(`${API_BASE_URL}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

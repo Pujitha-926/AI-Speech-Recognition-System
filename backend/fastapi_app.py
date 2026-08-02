@@ -6,14 +6,13 @@ import secrets
 import requests
 import whisper
 import bcrypt
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, UploadFile, File, HTTPException, Form, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from jose import jwt
-
 
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
@@ -27,37 +26,50 @@ except ImportError:
 # Load environment variables from .env file
 load_dotenv()
 
+# --- Dynamic Configuration (Local + Production Support) ---
+DB_NAME = os.getenv("DATABASE_PATH", "transcriptions.db")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+SECRET_KEY = os.getenv("SECRET_KEY", "your-super-secret-key-change-this-in-production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # Token valid for 24 hours
+
 conf = ConnectionConfig(
     MAIL_USERNAME=os.getenv("MAIL_USERNAME"),
     MAIL_PASSWORD=os.getenv("MAIL_PASSWORD"),
     MAIL_FROM=os.getenv("MAIL_USERNAME"),
     MAIL_FROM_NAME="EchoScript Support",
-    MAIL_PORT=587,
-    MAIL_SERVER="smtp.gmail.com",
+    MAIL_PORT=int(os.getenv("MAIL_PORT", 587)),
+    MAIL_SERVER=os.getenv("MAIL_SERVER", "smtp.gmail.com"),
     MAIL_STARTTLS=True,
     MAIL_SSL_TLS=False,
     USE_CREDENTIALS=True
 )
 
 fastmail = FastMail(conf)
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
-app = FastAPI()
+app = FastAPI(title="EchoScript API")
+
+@app.get("/")
+def health_check_root():
+    return {"status": "ok", "message": "EchoScript API is running"}
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+# --- Dynamic CORS Setup ---
+allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+allowed_origins = [origin.strip() for origin in allowed_origins_raw.split(",") if origin.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins if allowed_origins else ["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-DB_NAME = "transcriptions.db"
-
-# --- Security Configuration ---
-SECRET_KEY = os.getenv("SECRET_KEY", "your-super-secret-key-change-this-in-production")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # Token valid for 24 hours
+# --- Security Helper Functions ---
 
 def hash_password(password: str) -> str:
     pwd_bytes = password.encode('utf-8')
@@ -71,13 +83,14 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def create_access_token(data: dict):
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
 async def send_reset_email(email_to: str, reset_token: str):
-    reset_link = f"http://localhost:5173/reset-password?token={reset_token}"
+    # Dynamic frontend URL for reset links (uses Vercel URL in prod, localhost in dev)
+    reset_link = f"{FRONTEND_URL}/reset-password?token={reset_token}"
     
     html_content = f"""
     <h3>Password Reset Request</h3>
@@ -105,6 +118,11 @@ async def send_reset_email(email_to: str, reset_token: str):
 # --- Database Setup ---
 
 def init_reset_token_cols():
+    # Ensure directory exists if path includes directories (e.g. /var/data/transcriptions.db)
+    db_dir = os.path.dirname(DB_NAME)
+    if db_dir and not os.path.exists(db_dir):
+        os.makedirs(db_dir, exist_ok=True)
+
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     try:
@@ -112,8 +130,7 @@ def init_reset_token_cols():
         cursor.execute("ALTER TABLE users ADD COLUMN reset_token_expires TIMESTAMP")
         conn.commit()
     except sqlite3.OperationalError:
-        # Columns already exist
-        pass
+        pass  # Columns already exist
     conn.close()
 
 init_reset_token_cols()
@@ -191,8 +208,9 @@ init_db()
 
 # Load Multilingual Whisper Model
 print("Loading Whisper model...")
-model = whisper.load_model("small")
-print("Whisper model loaded successfully!")
+model_size = os.getenv("WHISPER_MODEL_SIZE", "small")
+model = whisper.load_model(model_size)
+print(f"Whisper model ({model_size}) loaded successfully!")
 
 
 # --- Authentication Endpoints ---
@@ -216,17 +234,12 @@ async def forgot_password(req: ForgotPasswordRequest):
     cursor.execute("SELECT id, email FROM users WHERE LOWER(email) = ?", (normalized_email,))
     user = cursor.fetchone()
 
-    # --- DEBUG LOG 1: Check if user exists in SQLite DB ---
     if not user:
-        print(f"\n[DEBUG ERROR] User email '{normalized_email}' NOT FOUND in SQLite database!\n")
         conn.close()
-        # Secure response (don't reveal whether the user exists or not)
         return {"message": "If an account with that email exists, a password reset link has been sent to your inbox."}
 
-    print(f"\n[DEBUG SUCCESS] Found user in DB: {user['email']}. Generating token...")
-
     token = secrets.token_urlsafe(32)
-    expires_at = (datetime.utcnow() + timedelta(hours=1)).isoformat()
+    expires_at = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
 
     cursor.execute('''
         UPDATE users 
@@ -236,20 +249,14 @@ async def forgot_password(req: ForgotPasswordRequest):
     conn.commit()
     conn.close()
 
-    # --- DEBUG LOG 2: Test Gmail SMTP Dispatch ---
-    print(f"[DEBUG] Dispatching email via Gmail SMTP to: {user['email']}...")
-    
-    # Fixed variable names: req.email and token
     email_sent = await send_reset_email(user['email'], token)
 
     if not email_sent:
-        print(f"[DEBUG ERROR] send_reset_email returned False! Check Gmail App Password or SMTP configuration.\n")
         raise HTTPException(
             status_code=500,
             detail="Failed to send password reset email."
         )
 
-    print(f"[DEBUG SUCCESS] Email sent successfully via Gmail SMTP!\n")
     return {"message": "A password reset link has been sent to your email inbox."}
     
 @app.post("/auth/reset-password")
@@ -270,14 +277,12 @@ def reset_password(req: ResetPasswordRequest):
         raise HTTPException(status_code=400, detail="Invalid or expired reset token.")
 
     expires_at = datetime.fromisoformat(user["reset_token_expires"])
-    if datetime.utcnow() > expires_at:
+    if datetime.now(timezone.utc) > expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at:
         conn.close()
         raise HTTPException(status_code=400, detail="Reset token has expired.")
 
-    # Hash new password
     hashed_pwd = hash_password(req.new_password)
 
-    # Update password_hash & clear reset token
     cursor.execute('''
         UPDATE users 
         SET password_hash = ?, reset_token = NULL, reset_token_expires = NULL 
@@ -648,8 +653,8 @@ def get_profile():
         }
     
     return {
-        "full_name": "geetanjali",
-        "email": "geetanjali@gmail.com",
+        "full_name": "Alex Morgan",
+        "email": "alex.morgan@example.com",
         "role": "Audio Engineer"
     }
 

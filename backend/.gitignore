@@ -37,3 +37,13 @@ audio_chunks/
 *.pyc
 venv/
 node_modules/
+
+# Environment files
+.env
+.env.local
+
+# SQLite database files (local and persistent mounts)
+*.db
+*.db-journal
+transcriptions.db
+/var/data/
